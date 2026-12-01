@@ -1,7 +1,7 @@
 # 校园网快速登录
 
-[![Release](https://img.shields.io/github/v/release/ZYD20200827/campus-login)](https://github.com/ZYD20200827/campus-login/releases/latest)
-[![License](https://img.shields.io/github/license/ZYD20200827/campus-login)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/OnodyeX/campus-login)](https://github.com/OnodyeX/campus-login/releases/latest)
+[![License](https://img.shields.io/github/license/OnodyeX/campus-login)](LICENSE)
 
 不用再打开浏览器输账号密码：双击一下，右下角弹个提示就登录好了。
 顺手还能改网卡 MAC（比设备管理器里点来点去快得多）。
@@ -10,7 +10,7 @@
 
 不想装 Python 的话，直接下打包好的单文件版：
 
-**[CampusLogin-v1.0.0.exe](https://github.com/ZYD20200827/campus-login/releases/latest)**（Windows 10/11 64 位，免安装，12 MB）
+**[CampusLogin-v1.0.0.exe](https://github.com/OnodyeX/campus-login/releases/latest)**（Windows 10/11 64 位，免安装，12 MB）
 
 > exe 没有代码签名，Windows 可能提示“已保护你的电脑”，点“更多信息 → 仍要运行”即可。
 > 第一次启动会解压到临时目录，慢 1~2 秒属正常。
