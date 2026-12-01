@@ -50,8 +50,10 @@ STARTUP_FILE = os.path.join(
 )
 
 DEFAULT_PORTAL = "10.200.251.3"
+VERSION = "1.1.0"
 WATCH_INTERVAL = 30     # 后台重连的检查间隔（秒）
-POLL_MS = 20000         # 界面自动刷新在线状态的间隔（毫秒）
+DEFAULT_POLL = 20       # 界面自动刷新在线状态的默认间隔（秒）
+POLL_CHOICES = ["0", "5", "10", "20", "30", "60"]
 PAUSE_SECONDS = 180     # 手动注销后暂停自动重连的时长
 
 COLOR_OK = "#1a7f37"
@@ -63,6 +65,7 @@ DEFAULTS = {
     "suffix": "",                    # 运营商后缀：@yd / @dx / @lt，留空为校园用户
     "portal_ip": DEFAULT_PORTAL,
     "remember": True,
+    "poll_seconds": DEFAULT_POLL,    # 界面自动刷新间隔，0 = 关闭
     "password": "",                  # 只在内存里，落盘时加密
 }
 
@@ -704,12 +707,16 @@ class MacPanel:
         self.btn_apply = tk.Button(
             buttons, text="应用并重启网卡", command=self.on_apply,
             bg=COLOR_OK, fg="white", activebackground="#166b2e", activeforeground="white",
-            relief="flat", cursor="hand2", font=("Microsoft YaHei UI", 10, "bold"),
+            relief="flat", cursor="hand2", font=("Microsoft YaHei UI", 9, "bold"),
+            width=14, padx=8, pady=5,
         )
-        self.btn_apply.pack(side=tk.LEFT, ipadx=8, ipady=3)
-        self.btn_reset = ttk.Button(buttons, text="恢复出厂", command=self.on_reset)
+        self.btn_apply.pack(side=tk.LEFT)
+        self.btn_reset = ttk.Button(buttons, text="恢复出厂", command=self.on_reset,
+                                    width=10, padding=(8, 5))
         self.btn_reset.pack(side=tk.LEFT, padx=8)
-        ttk.Button(buttons, text="刷新列表", command=self.reload).pack(side=tk.LEFT)
+        self.btn_reload = ttk.Button(buttons, text="刷新列表", command=self.reload,
+                                     width=10, padding=(8, 5))
+        self.btn_reload.pack(side=tk.LEFT)
 
         self.status_var = tk.StringVar(value="选网卡 → 点“随机” → 应用")
         self.status_label = tk.Label(
@@ -916,18 +923,20 @@ class LoginWindow(tk.Tk):
         self.portal = Portal(config.get("portal_ip", DEFAULT_PORTAL))
         self._results = queue.Queue()
         self._busy = False
+        self.poll_seconds = self._clean_seconds(config.get("poll_seconds", DEFAULT_POLL))
+        self._poll_job = None
 
         self._build()
         self.log("就绪。账号密码用 Windows 加密保存，下次双击「一键登录」即可。")
         self.after(120, self._drain)
         self.after(300, self.refresh)
-        self.after(POLL_MS, self._poll)
+        self._schedule_poll()
         if pending:
             self.after(700, lambda: self.mac_panel.apply_by_key(*pending))
 
     # ---- 布局
     def _build(self):
-        self.title("校园网快速登录")
+        self.title(f"校园网快速登录 v{VERSION}")
         self.geometry("980x640")
         self.minsize(900, 600)
         self.option_add("*Font", ("Microsoft YaHei UI", 9))
@@ -1011,13 +1020,28 @@ class LoginWindow(tk.Tk):
         self.btn_login = tk.Button(
             buttons, text="登  录", command=self.on_login, bg=COLOR_OK, fg="white",
             activebackground="#166b2e", activeforeground="white", relief="flat",
-            cursor="hand2", font=("Microsoft YaHei UI", 10, "bold"),
+            cursor="hand2", font=("Microsoft YaHei UI", 9, "bold"),
+            width=8, padx=8, pady=5,
         )
-        self.btn_login.pack(side=tk.LEFT, ipadx=14, ipady=4)
-        self.btn_logout = ttk.Button(buttons, text="注销", command=self.on_logout, width=7)
+        self.btn_login.pack(side=tk.LEFT)
+        self.btn_logout = ttk.Button(buttons, text="注销", command=self.on_logout,
+                                     width=8, padding=(8, 5))
         self.btn_logout.pack(side=tk.LEFT, padx=8)
-        self.btn_refresh = ttk.Button(buttons, text="刷新", command=self.refresh, width=7)
+        self.btn_refresh = ttk.Button(buttons, text="刷新", command=self.refresh,
+                                      width=8, padding=(8, 5))
         self.btn_refresh.pack(side=tk.LEFT)
+
+        poll_row = tk.Frame(parent)
+        poll_row.pack(fill=tk.X, padx=10, pady=(0, 6))
+        tk.Label(poll_row, text="自动刷新").pack(side=tk.LEFT)
+        self.var_poll = tk.StringVar(value=str(self.poll_seconds))
+        self.poll_box = ttk.Combobox(poll_row, textvariable=self.var_poll, width=5,
+                                     values=POLL_CHOICES, justify="center")
+        self.poll_box.pack(side=tk.LEFT, padx=(6, 0))
+        self.poll_box.bind("<<ComboboxSelected>>", self._on_poll_changed)
+        self.poll_box.bind("<Return>", self._on_poll_changed)
+        self.poll_box.bind("<FocusOut>", self._on_poll_changed)
+        tk.Label(poll_row, text="秒（0 = 关闭）", fg=COLOR_IDLE).pack(side=tk.LEFT, padx=(6, 0))
 
         self.var_autostart = tk.BooleanVar(value=autostart_installed())
         ttk.Checkbutton(parent, text="开机自动登录，断线重连", variable=self.var_autostart,
@@ -1204,10 +1228,44 @@ class LoginWindow(tk.Tk):
         text, online = status_text(info)
         self.set_status(("● " if online else "○ ") + text, COLOR_OK if online else COLOR_IDLE)
 
+    @staticmethod
+    def _clean_seconds(value):
+        try:
+            seconds = int(value)
+        except (TypeError, ValueError):
+            seconds = DEFAULT_POLL
+        return max(0, min(seconds, 3600))
+
+    def _on_poll_changed(self, _event=None):
+        text = self.var_poll.get().strip()
+        try:
+            seconds = int(text)
+        except ValueError:
+            seconds = self.poll_seconds
+        seconds = max(0, min(seconds, 3600))
+        self.var_poll.set(str(seconds))
+        if seconds == self.poll_seconds:
+            return
+        self.poll_seconds = seconds
+        self.config_data["poll_seconds"] = seconds
+        try:
+            save_config(self.config_data)
+        except OSError:
+            pass
+        self.log("自动刷新：" + ("关闭" if seconds == 0 else f"每 {seconds} 秒"))
+        self._schedule_poll()
+
+    def _schedule_poll(self):
+        if self._poll_job:
+            self.after_cancel(self._poll_job)
+            self._poll_job = None
+        if self.poll_seconds > 0:
+            self._poll_job = self.after(self.poll_seconds * 1000, self._poll)
+
     def _poll(self):
         if not self._busy:
             self.refresh()
-        self.after(POLL_MS, self._poll)
+        self._schedule_poll()
 
     def _on_close(self):
         if self.mac_panel.busy:

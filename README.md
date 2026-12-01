@@ -10,7 +10,7 @@
 
 不想装 Python 的话，直接下打包好的单文件版：
 
-**[CampusLogin-v1.0.0.exe](https://github.com/OnodyeX/campus-login/releases/latest)**（Windows 10/11 64 位，免安装，12 MB）
+**[CampusLogin-v1.1.0.exe](https://github.com/OnodyeX/campus-login/releases/latest)**（Windows 10/11 64 位，免安装，12 MB）
 
 > exe 没有代码签名，Windows 可能提示“已保护你的电脑”，点“更多信息 → 仍要运行”即可。
 > 第一次启动会解压到临时目录，慢 1~2 秒属正常。
@@ -58,6 +58,7 @@
 - **登录**：已在线且是同一个账号 → 直接提示“已经在线”；在线的是别的账号 → 询问是否切换
 - **注销**：注销当前账号（后台自动重连暂停 3 分钟，免得刚注销又被登回去）
 - **刷新**：立刻查一次状态
+- **自动刷新**：可调间隔（0 / 5 / 10 / 20 / 30 / 60 秒，也能直接填数字；0 = 关闭），默认 20 秒，设置会记住
 - **改 MAC**（右栏）：选网卡、随机/手填 MAC、应用并重启网卡，见下文
 - **日志**：所有动作都记在窗口下方，同时写进 `%APPDATA%\CampusLogin\log.txt`
 
