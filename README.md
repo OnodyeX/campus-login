@@ -6,6 +6,8 @@
 不用再打开浏览器输账号密码：双击一下，右下角弹个提示就登录好了。
 顺手还能改网卡 MAC（比设备管理器里点来点去快得多）。
 
+> 📱 手机版：[campus-login-android](https://github.com/OnodyeX/campus-login-android)（Android 7.0+，APK 直装）
+
 ## 下载
 
 不想装 Python 的话，直接下打包好的单文件版：
